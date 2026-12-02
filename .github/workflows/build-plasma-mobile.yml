@@ -1,10 +1,10 @@
-name: Build Arch Linux ARM Plasma Mobile
+name: Build Arch Linux ARM Plasma Desktop and Mobile
 
 on:
   workflow_dispatch:
     inputs:
       plasma_version:
-        description: 'KDE stable version (blank automatically selects latest)'
+        description: 'KDE stable Plasma Mobile version (blank selects latest)'
         type: string
         default: ''
       jobs:
@@ -23,9 +23,89 @@ jobs:
       PLASMA_VERSION: ${{ inputs.plasma_version }}
       BUILD_JOBS: ${{ inputs.jobs }}
       ARCHARM_MIRROR: https://fl.us.mirror.archlinuxarm.org
-
     steps:
       - uses: actions/checkout@v4
+
+      - name: Select Plasma Desktop, Plasma Mobile, and base apps
+        run: |
+          cat > packaging/targets.txt <<'EOF'
+          base
+          archlinuxarm-keyring
+          plasma-desktop
+          plasma-workspace
+          plasma-mobile
+          plasma-login-manager
+          plasma-settings
+          plasma-integration
+          plasma-nm
+          plasma-pa
+          powerdevil
+          kscreen
+          systemsettings
+          bluedevil
+          bluez
+          bluez-utils
+          breeze
+          breeze-icons
+          kde-gtk-config
+          kscreenlocker
+          polkit-kde-agent
+          xdg-desktop-portal-kde
+          xorg-xwayland
+          dolphin
+          konsole
+          kate
+          ark
+          7zip
+          arj
+          lrzip
+          lzop
+          unarchiver
+          unrar
+          gwenview
+          okular
+          mesa
+          networkmanager
+          upower
+          udisks2
+          pipewire-alsa
+          pipewire-pulse
+          wireplumber
+          noto-fonts
+          noto-fonts-emoji
+          EOF
+
+          cat > OFFLINE.md <<'EOF'
+          # Install Plasma Desktop and Plasma Mobile offline
+
+          Use an existing Arch Linux ARM AArch64 installation with working
+          graphics and an initialized Arch Linux ARM pacman keyring.
+
+          ```bash
+          sha256sum -c arch-plasma-mobile-aarch64.tar.sha256
+          tar -xf arch-plasma-mobile-aarch64.tar
+          cd arch-plasma-mobile-aarch64
+          sudo ./install.sh --check
+          sudo ./install.sh
+          ```
+
+          Review the transaction before accepting it, especially if you use
+          vendor graphics packages or a different audio stack. Use a system
+          close to the bundle's Arch Linux ARM mirror snapshot.
+
+          If another display manager is enabled, disable it first. For SDDM,
+          run `sudo systemctl disable sddm.service`. Enable Plasma Login Manager
+          and reboot.
+
+          ```bash
+          sudo systemctl enable plasmalogin.service
+          sudo reboot
+          ```
+
+          Choose **Plasma** or **Plasma Mobile** on the login screen. The
+          bundle includes Dolphin, Konsole, Kate, Ark, Gwenview, and Okular,
+          plus optional Ark helpers for 7z, RAR extraction, ARJ, LRZ, and LZO.
+          EOF
 
       - name: Prepare native AArch64 container
         run: |
@@ -35,14 +115,14 @@ jobs:
           echo "ARM_IMAGE=$image" >> "$GITHUB_ENV"
           mkdir -p output
 
-      - name: Build the KDE source and collect the offline packages
+      - name: Build Plasma Mobile and assemble the offline bundle
         run: |
           docker run --rm --platform linux/arm64 \
             -e PLASMA_VERSION -e BUILD_JOBS -e ARCHARM_MIRROR -e ARM_IMAGE \
             -v "$PWD:/kit:ro" -v "$PWD/output:/out" \
             "$ARM_IMAGE" /bin/bash /kit/scripts/build.sh
 
-      - name: Install the bundle in a fresh container without networking
+      - name: Verify both sessions and Ark packages offline
         run: |
           docker run --rm --platform linux/arm64 --network none \
             -v "$PWD/output:/out:ro" "$ARM_IMAGE" /bin/bash -ec '
@@ -54,15 +134,22 @@ jobs:
               cd /verification/arch-plasma-mobile-aarch64
               bash install.sh --noninteractive
               grep -Fx "plasma-mobile $(cat PLASMA_VERSION)-100" <(pacman -Q plasma-mobile)
+              test -x /usr/bin/startplasma-wayland
               test -x /usr/bin/startplasmamobile
+              test -s /usr/share/wayland-sessions/plasma.desktop
               test -s /usr/share/wayland-sessions/plasma-mobile.desktop
               test -s /usr/share/plasma/shells/org.kde.plasma.mobileshell/contents/views/Desktop.qml
-              pacman -Qk plasma-mobile plasma-nano plasma-keyboard plasma-workspace kwin
+              test -s /usr/lib/systemd/system/plasmalogin.service
+              pacman -Qk plasma-desktop plasma-workspace plasma-mobile \
+                plasma-nano plasma-keyboard plasma-login-manager kwin \
+                dolphin konsole kate ark gwenview okular \
+                7zip arj lrzip lzop unarchiver unrar
+              pacman -Ql ark | grep -F /plugins/kerfuffle/
             '
 
       - uses: actions/upload-artifact@v4
         with:
-          name: arch-plasma-mobile-aarch64-offline
+          name: arch-plasma-desktop-mobile-aarch64-offline
           path: |
             output/arch-plasma-mobile-aarch64.tar
             output/arch-plasma-mobile-aarch64.tar.sha256
