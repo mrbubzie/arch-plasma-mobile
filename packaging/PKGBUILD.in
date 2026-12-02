@@ -1,0 +1,91 @@
+# Maintainer: Balló György <ballogyor+arch at gmail dot com>
+# Contributor: Devin Lin <devin@kde.org>
+
+pkgname=plasma-mobile
+pkgver=@VERSION@
+pkgrel=100
+pkgdesc='Plasma shell for mobile devices'
+arch=(aarch64)
+url='https://plasma-mobile.org/'
+license=(GPL-3.0-or-later)
+depends=(
+  bash
+  bluez-qt
+  glibc
+  kauth
+  kcmutils
+  kconfig
+  kcoreaddons
+  kdbusaddons
+  kdeclarative
+  kglobalaccel
+  libepoxy
+  libxcb
+  plasma-activities
+  ki18n
+  kio
+  kirigami
+  kirigami-addons
+  kitemmodels
+  kjobwidgets
+  knewstuff
+  knotifications
+  kpackage
+  'kpipewire=@kpipewire@'
+  kservice
+  ksvg
+  kwayland
+  'kwin=@kwin@'
+  kwindowsystem
+  'layer-shell-qt=@layer-shell-qt@'
+  libgcc
+  'libkscreen=@libkscreen@'
+  'libplasma=@libplasma@'
+  libstdc++
+  milou
+  modemmanager-qt
+  networkmanager-qt
+  plasma-keyboard
+  plasma-nano
+  plasma-nm
+  plasma-pa
+  'plasma-workspace=@plasma-workspace@'
+  powerdevil
+  qcoro
+  qt6-5compat
+  'qt6-base=@qt6-base@'
+  'qt6-declarative=@qt6-declarative@'
+  qt6-sensors
+  'qt6-wayland=@qt6-wayland@'
+  solid
+  systemd-libs
+  wayland
+)
+makedepends=(
+  cmake
+  extra-cmake-modules
+  plasma-wayland-protocols
+  pkgconf
+  vulkan-headers
+)
+optdepends=(
+  'bluedevil: Bluetooth management'
+  'kscreen: Screen management'
+  'plasma-settings: System settings'
+)
+source=("$pkgname-$pkgver.tar.xz")
+sha256sums=('@SHA256@')
+
+build() {
+  cmake -B build -S "$pkgname-$pkgver" \
+    -DCMAKE_BUILD_TYPE=None \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DKDE_INSTALL_LIBEXECDIR=lib \
+    -DKDE_INSTALL_USE_QT_SYS_PATHS=ON \
+    -DBUILD_TESTING=OFF
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}
