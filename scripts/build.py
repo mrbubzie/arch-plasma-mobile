@@ -288,19 +288,23 @@ def main():
         for deps in graph.values():
             deps.difference_update(ready)
     print(f"Source build order ({len(order)} recipes): {' '.join(order)}", flush=True)
-    versions = {"frameworks": set(), "gear": set(), "qt": set()}
+    versions = {"frameworks": {}, "gear": {}, "qt": {}}
     manifest = []
     for base in order:
         origin, info, _ = planned[base]
         scope, _ = classify(base, base) or ("support", base)
+        pkgver = info["pkgver"][0]
         if scope in ("frameworks", "gear"):
-            versions[scope].add(info["pkgver"][0])
-        if base.startswith("qt6-") and info["pkgver"][0].startswith("6."):
-            versions["qt"].add(info["pkgver"][0])
-        manifest.append(f"{base}\t{info['pkgver'][0]}\t{origin}")
-    for group, values in versions.items():
-        if len(values) != 1:
-            raise RuntimeError(f"{group} recipes do not agree on a release: {sorted(values)}")
+            versions[scope][base] = pkgver
+        # Qt WebEngine and Qt PDF ship together on a separate release schedule.
+        if base.startswith("qt6-") and base != "qt6-webengine":
+            versions["qt"][base] = pkgver
+        manifest.append(f"{base}\t{pkgver}\t{origin}")
+    for group, recipes_by_version in versions.items():
+        if len(set(recipes_by_version.values())) != 1:
+            details = ", ".join(f"{base}={pkgver}"
+                                for base, pkgver in sorted(recipes_by_version.items()))
+            raise RuntimeError(f"{group} recipes do not agree on a release: {details}")
     (stage / "SOURCE-BUILDS.tsv").write_text("pkgbase\tversion\tpackaging_revision\n"
                                              + "\n".join(manifest) + "\n")
     (stage / "PLASMA_VERSION").write_text(version + "\n")
