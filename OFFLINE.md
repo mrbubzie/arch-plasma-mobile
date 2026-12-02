@@ -1,45 +1,41 @@
-# Install Plasma Mobile offline
+# Install the KDE source-built bundle offline
 
-Start on an existing Arch Linux ARM AArch64 system. The installed `archlinuxarm-keyring` and pacman keyring must already be usable. Put the downloaded TAR and its checksum next to each other and run:
+Use an existing Arch Linux ARM AArch64 installation with working graphics and
+an initialized Arch Linux ARM pacman keyring. The bundle installs into the
+existing system using pacman. Keep the device's kernel, firmware, bootloader,
+and hardware services.
 
 ```bash
-sha256sum -c arch-plasma-mobile-aarch64.tar.sha256
-tar -xf arch-plasma-mobile-aarch64.tar
-cd arch-plasma-mobile-aarch64
+sha256sum -c arch-plasma-desktop-mobile-aarch64.tar.sha256
+tar -xf arch-plasma-desktop-mobile-aarch64.tar
+cd arch-plasma-desktop-mobile-aarch64
 sudo ./install.sh --check
 sudo ./install.sh
 ```
 
-The preview displays the proposed packages. Review the install transaction before accepting it, especially if you already have KDE, a different audio stack, or vendor graphics packages such as Asahi-specific Mesa builds. The installer uses only the bundled file repositories and requires the original Arch Linux ARM package signatures for the dependency repository. Verify the TAR checksum from your trusted GitHub Actions run before running the installer. The locally compiled shell is authenticated by the artifact checksum.
+The installer uses two local repositories. It checks the bundle's SHA-256
+manifest and requires the original package signatures on the official Arch
+Linux ARM dependencies. The locally compiled packages are checked against
+the artifact's SHA-256 manifest. Obtain the TAR and checksum from your own
+trusted Actions run.
 
-Use a current minimal Arch Linux ARM installation or a system close to the build's mirror snapshot. The transaction can upgrade bundled packages that are already installed. Packages outside the bundle receive no updates, so a heavily out-of-date rolling-release system can need additional coordinated upgrades. The installer stops when a package included in the bundle is already installed at a newer version. Existing foreign packages can still impose dependencies that the bundle cannot satisfy.
+Review the preview if you have an existing KDE desktop, graphics packages
+from a device vendor, or another audio stack. Use a system close to the
+bundle's Arch Linux ARM bootstrapping snapshot. The installer rejects
+installed packages that are newer than their bundled equivalents. It also
+reinstalls source-built packages when the installed package has the same version.
 
-## Start Plasma Mobile
-
-Select **Plasma Mobile** in your display manager's session menu. On a machine with no other display manager enabled, start SDDM:
-
-```bash
-sudo systemctl enable --now sddm.service
-```
-
-For a local TTY test, sign in as your regular user and run:
-
-```bash
-dbus-run-session startplasmamobile
-```
-
-To use the bundled NetworkManager, enable it if it is your chosen network manager:
+Disable any active display manager's service before enabling Plasma Login
+Manager. For a system currently using SDDM, use:
 
 ```bash
-sudo systemctl enable --now NetworkManager.service
+sudo systemctl disable sddm.service
+sudo systemctl enable plasmalogin.service
+sudo reboot
 ```
 
-On Asahi, keep your existing device-specific audio configuration and speaker safety services. On Raspberry Pi 5, use the graphics and firmware setup already provided by your Arch Linux ARM installation.
+On a system without a display manager, run only the last two commands.
+Select **Plasma** or **Plasma Mobile** at the login screen.
 
-## Future updates
-
-When Qt or Plasma ABI packages change, build and install a fresh bundle with the new mirror snapshot. The locally built shell pins the versions it was built against. When the matching official Arch Linux ARM shell is available, you can also switch to it during a normal online full-system update:
-
-```bash
-sudo pacman -Syu extra/plasma-mobile
-```
+Before updating the desktop again, rebuild a matched source bundle or move
+back to the official repository stack using a coordinated full system update.

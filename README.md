@@ -1,22 +1,39 @@
-# Plasma Mobile for Arch Linux ARM
+# Arch Linux ARM KDE source build kit
 
-Build the latest stable KDE Plasma Mobile shell as a native AArch64 pacman package. The kit builds the shell from KDE's release tarball and assembles a complete offline desktop package repository using signed Arch Linux ARM dependencies. There are no AUR dependencies.
+Build Plasma Desktop, Plasma Mobile, Plasma Login Manager and their Plasma
+libraries from a single stable KDE release on native AArch64 GitHub Actions
+runners. The offline pacman bundle includes source builds of the KDE
+Frameworks and KDE Gear packages used by the selected desktop, the Qt 6
+modules it needs, Mesa with Apple, Broadcom and Panfrost Vulkan packages,
+PipeWire, WirePlumber and Ark's optional archive helpers. The base apps are
+Dolphin, Konsole, Kate, Ark, Gwenview and Okular.
 
-At the time this kit was prepared, KDE published **Plasma Mobile 6.8.4** and the Arch Linux ARM mirror provided the **Plasma 6.8.3** dependency stack. KDE's Plasma Mobile 6.8.4 requires Plasma 6.8.0 or later. The workflow checks the mirror's Plasma series and pins the compositor, workspace, Qt, and related library versions used for the build. A new Plasma series may need time to reach the Arch Linux ARM mirrors before the latest shell builds. Set the optional `plasma_version` input to an upstream release on the mirror's current series if necessary.
+Official Arch Linux ARM packages provide the base system, toolchain, and
+dependencies outside that source-build set. Official ARM recipes are used
+where available, followed by official Arch packaging recipes. KDE Plasma
+tarballs come directly from KDE and are checked against KDE's published SHA-256
+digests. The other packages compile from the upstream sources specified by
+their official recipes. The kit uses no AUR packages.
 
-## Build on GitHub Actions
+## Build
 
-1. Extract this ZIP into the root of a GitHub repository and commit it. Include `.github/workflows/build-plasma-mobile.yml`.
-2. Open **Actions → Build Arch Linux ARM Plasma Mobile → Run workflow**. Leave **plasma_version** blank to select the newest stable KDE release automatically. The workflow uses a native `ubuntu-24.04-arm` runner. **jobs** controls parallel compilation and defaults to 2.
-3. After the workflow passes, download **arch-plasma-mobile-aarch64-offline** from the run's **Artifacts** section. Extract GitHub's outer ZIP and copy the TAR and its SHA-256 file to the target.
+1. Extract the ZIP at the root of a clean GitHub repository and commit its
+   contents, including `.github/workflows/build-plasma-source.yml`.
+2. Open **Actions → Build KDE and supporting packages from source for Arch
+   Linux ARM → Run workflow**. Leave `plasma_version` blank to select the latest
+   stable KDE Plasma release. `jobs` sets the build parallelism per package.
+3. Download **arch-plasma-desktop-mobile-aarch64-source-offline** from the
+   successful run. Extract GitHub's ZIP and follow [OFFLINE.md](OFFLINE.md).
 
-The TAR includes Plasma Mobile, the Plasma workspace and KWin, Plasma Nano, the on-screen keyboard, SDDM with an Xorg greeter, Foot, system settings, NetworkManager, Bluetooth tools, Mesa, PipeWire/WirePlumber, and the dependency closure resolved from an empty pacman package database. It also includes the actual source checksum, package build recipe and package checksums. GitHub Actions installs the resulting bundle in a fresh ARM64 container with networking disabled before uploading it.
+The workflow records each packaging revision and source version in
+`SOURCE-BUILDS.tsv`. It stops if the official recipes cannot produce matching
+Plasma, KDE Frameworks, KDE Gear or Qt release sets, or if the final resolver
+selects a mirror package in place of a scoped source build. A newly published
+Plasma release can require manual recipe updates. The hosted ARM job has a
+six-hour limit. If a build runs out of runner time, use a faster native ARM64
+runner and adjust the workflow runner label and timeout accordingly.
 
-Use an existing Arch Linux ARM AArch64 installation with working graphics. The bundle installs the desktop and its userspace dependencies. Use your device's existing kernel, firmware, bootloader and hardware support. See [OFFLINE.md](OFFLINE.md) for installation and session commands.
-
-## Package sources
-
-- KDE stable release index: <https://download.kde.org/stable/plasma/>
-- Arch Linux ARM package mirror: <https://fl.us.mirror.archlinuxarm.org/aarch64/>
-- Native build container: <https://github.com/Menci/docker-archlinuxarm>
-- Packaging recipe adapted from <https://gitlab.archlinux.org/archlinux/packaging/packages/plasma-mobile>
+The workflow publishes the bundle only after checking the compiled packages
+in an ARM64 container with networking disabled. The test verifies the package
+transaction and session files. Testing a graphical login requires a device
+with working graphics.
