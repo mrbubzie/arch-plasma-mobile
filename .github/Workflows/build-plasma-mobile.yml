@@ -1,0 +1,70 @@
+name: Build Arch Linux ARM Plasma Mobile
+
+on:
+  workflow_dispatch:
+    inputs:
+      plasma_version:
+        description: 'KDE stable version (blank automatically selects latest)'
+        type: string
+        default: ''
+      jobs:
+        description: 'Parallel compile jobs'
+        type: string
+        default: '2'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    env:
+      PLASMA_VERSION: ${{ inputs.plasma_version }}
+      BUILD_JOBS: ${{ inputs.jobs }}
+      ARCHARM_MIRROR: https://fl.us.mirror.archlinuxarm.org
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare native AArch64 container
+        run: |
+          test "$(uname -m)" = aarch64
+          docker pull --platform linux/arm64 menci/archlinuxarm:base
+          image=$(docker image inspect --format '{{.Id}}' menci/archlinuxarm:base)
+          echo "ARM_IMAGE=$image" >> "$GITHUB_ENV"
+          mkdir -p output
+
+      - name: Build the KDE source and collect the offline packages
+        run: |
+          docker run --rm --platform linux/arm64 \
+            -e PLASMA_VERSION -e BUILD_JOBS -e ARCHARM_MIRROR -e ARM_IMAGE \
+            -v "$PWD:/kit:ro" -v "$PWD/output:/out" \
+            "$ARM_IMAGE" /bin/bash /kit/scripts/build.sh
+
+      - name: Install the bundle in a fresh container without networking
+        run: |
+          docker run --rm --platform linux/arm64 --network none \
+            -v "$PWD/output:/out:ro" "$ARM_IMAGE" /bin/bash -ec '
+              export LC_ALL=C
+              pacman-key --init
+              pacman-key --populate archlinuxarm
+              mkdir /verification
+              tar -xf /out/arch-plasma-mobile-aarch64.tar -C /verification
+              cd /verification/arch-plasma-mobile-aarch64
+              bash install.sh --noninteractive
+              grep -Fx "plasma-mobile $(cat PLASMA_VERSION)-100" <(pacman -Q plasma-mobile)
+              test -x /usr/bin/startplasmamobile
+              test -s /usr/share/wayland-sessions/plasma-mobile.desktop
+              test -s /usr/share/plasma/shells/org.kde.plasma.mobileshell/contents/views/Desktop.qml
+              pacman -Qk plasma-mobile plasma-nano plasma-keyboard plasma-workspace kwin
+            '
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch-plasma-mobile-aarch64-offline
+          path: |
+            output/arch-plasma-mobile-aarch64.tar
+            output/arch-plasma-mobile-aarch64.tar.sha256
+          if-no-files-found: error
+          compression-level: 0
