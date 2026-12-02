@@ -342,7 +342,9 @@ def main():
         files = sorted(p for p in recipe.glob("*.pkg.tar.*") if not p.name.endswith(".sig"))
         if not files:
             raise RuntimeError(f"No native packages built for {base}")
-        moved = [Path(shutil.move(path, built / path.name)) for path in files]
+        # Pacman keys its cache by filename. Mirror builds can have the same
+        # package version and archive suffix as our locally compiled packages.
+        moved = [Path(shutil.move(path, built / f"source-{path.name}")) for path in files]
         add_packages(built, moved)
         shutil.copyfile(built / "kde-source.db", SYNC / "kde-source.db")
         installed = set(command("pacman", "-Qq", capture=True).splitlines())

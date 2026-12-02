@@ -30,7 +30,8 @@ Server = file://$temp/bundle/source-packages
 [kde-deps]
 Server = file://$temp/bundle/mirror-packages
 CONF
-p=(pacman --config "$temp/pacman.conf")
+mkdir "$temp/cache"
+p=(pacman --config "$temp/pacman.conf" --cachedir "$temp/cache")
 "${p[@]}" -Syy
 "${p[@]}" -Sl > "$temp/available"
 pacman -Q > "$temp/installed"
