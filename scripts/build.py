@@ -133,6 +133,15 @@ def plan_recipe(base, scope):
     recipe = recipes / base
     path = recipe / "PKGBUILD"
     contents = path.read_text()
+    if base == "7zip" and re.search(r"(?m)^pkgver=26\.06$", contents):
+        # GCC 16 on AArch64 reports array-bounds while inlining COM Release.
+        # Keep that diagnostic visible and keep other warnings fatal.
+        compiler = 'CXX="g++ $CPPFLAGS $CXXFLAGS $LDFLAGS"'
+        if contents.count(compiler) != 1:
+            raise RuntimeError("The 7zip 26.06 recipe's compiler invocation changed")
+        contents = contents.replace(
+            compiler, 'CXX="g++ $CPPFLAGS $CXXFLAGS -Wno-error=array-bounds $LDFLAGS"'
+        )
     # Official Arch recipes are x86_64 by default. Keep their per-architecture options.
     path.write_text(contents + "\nif [[ \" ${arch[*]} \" != *' any '* && "
                     "\" ${arch[*]} \" != *' aarch64 '* ]]; then\n"
