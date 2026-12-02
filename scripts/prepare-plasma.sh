@@ -43,6 +43,19 @@ for _source_index in "${!source[@]}"; do
       ;;
   esac
 done
+# Removing the signature can leave a hole before downstream patches.
+# Reindex sources and each checksum array in the same order.
+source=("${source[@]}")
+_compact_plasma_checksums() {
+  local -n checksum_array=$1
+  checksum_array=("${checksum_array[@]}")
+}
+for _sum in md5sums sha1sums sha224sums sha256sums sha384sums sha512sums b2sums; do
+  if declare -p "$_sum" >/dev/null 2>&1; then
+    _compact_plasma_checksums "$_sum"
+  fi
+done
+unset -f _compact_plasma_checksums
 if [[ ${_plasma_archive_selected:-0} != 1 ]]; then
   # The packaging recipe's source form changed and requires review.
   return 1

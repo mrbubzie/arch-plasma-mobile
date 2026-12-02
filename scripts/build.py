@@ -61,7 +61,7 @@ def read_db(path):
 
 
 def package_name(dependency):
-    return re.split(r"[<>=]", dependency, 1)[0]
+    return re.split(r"[<>=]", dependency, maxsplit=1)[0]
 
 
 def builder(*args, cwd=None, capture=False):
