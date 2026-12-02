@@ -65,7 +65,10 @@ def package_name(dependency):
 
 
 def builder(*args, cwd=None, capture=False):
-    return command("runuser", "-u", "builder", "--", "env",
+    # The non-login build shell does not load Arch's Perl path profile.
+    path = os.environ.get("PATH") or os.defpath
+    path += ":/usr/bin/site_perl:/usr/bin/vendor_perl:/usr/bin/core_perl"
+    return command("runuser", "-u", "builder", "--", "env", f"PATH={path}",
                    f"MAKEFLAGS=-j{jobs}", f"CMAKE_BUILD_PARALLEL_LEVEL={jobs}",
                    *args, cwd=cwd, capture=capture)
 
